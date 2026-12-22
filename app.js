@@ -356,7 +356,8 @@ const TASK_SECTIONS = [
           { id: "jul-inre-plocka", emoji: "🧺", text: "Plocka undan", reward: "love" },
           { id: "jul-inre-damma", emoji: "🕸️", text: "Damma", reward: "food" },
           { id: "jul-inre-dammsuga", emoji: "🧹", text: "Dammsuga", reward: "love" },
-          { id: "jul-inre-moppa", emoji: "🪣", text: "Moppa", reward: "food" }
+          { id: "jul-inre-moppa", emoji: "🪣", text: "Moppa", reward: "food" },
+          { id: "jul-inre-skor", emoji: "👞", text: "Ställ skorna i ordning", reward: "love" }
         ]
       },
       {

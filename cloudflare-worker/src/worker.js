@@ -13,6 +13,7 @@ const STATE_KEY = "state";
 const HISTORY_PREFIX = "history:";
 const CURRENT_AFFIRMATION_KEY = "current_affirmation";
 const EXTRA_PREFIX = "extra:"; // engångsuppgifter som föräldrapanelen lägger till
+const JULSTAD_KEY = "julstad"; // delat städschema 22-24 dec, se /julstad
 
 // Speglar uppgiftslistan i app.js, i samma ordning, så rapporten alltid
 // får samma kolumnordning oavsett vilka uppgifter som var aktiva en viss dag.
@@ -317,6 +318,17 @@ async function readExtras(env, dateStr) {
   return Array.isArray(list) ? list : [];
 }
 
+async function readJulstad(env) {
+  const raw = await env.PUSH_KV.get(JULSTAD_KEY);
+  const parsed = raw ? JSON.parse(raw) : {};
+  return {
+    done: parsed.done && typeof parsed.done === "object" ? parsed.done : {},
+    rewarded: parsed.rewarded && typeof parsed.rewarded === "object" ? parsed.rewarded : {},
+    stars: typeof parsed.stars === "number" ? parsed.stars : 0,
+    updatedAt: parsed.updatedAt || null
+  };
+}
+
 async function writeExtras(env, dateStr, list) {
   // sparas i två månader, sen städar KV bort dem av sig själv
   await env.PUSH_KV.put(EXTRA_PREFIX + dateStr, JSON.stringify(list), { expirationTtl: 60 * 60 * 24 * 60 });
@@ -613,6 +625,32 @@ export default {
 
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: CORS_HEADERS });
+    }
+
+    // Julstäd är ett gemensamt städschema 22-24 dec som Sassa, Olle och Emil
+    // delar, plus Bella i föräldrapanelen. Den här workern är den delade
+    // källan: ingen admin-nyckel krävs, precis som /sync, så alla tre barns
+    // appar (olika origin) kan läsa och skriva utan extra uppsättning.
+    if (url.pathname === "/julstad" && request.method === "GET") {
+      return json(await readJulstad(env));
+    }
+
+    if (url.pathname === "/julstad/toggle" && request.method === "POST") {
+      const body = await request.json();
+      if (typeof body.taskId !== "string") return json({ error: "taskId saknas" }, 400);
+      const julstad = await readJulstad(env);
+      if (body.done) {
+        julstad.done[body.taskId] = true;
+        if (!julstad.rewarded[body.taskId]) {
+          julstad.rewarded[body.taskId] = true;
+          julstad.stars += 1;
+        }
+      } else {
+        delete julstad.done[body.taskId];
+      }
+      julstad.updatedAt = new Date().toISOString();
+      await env.PUSH_KV.put(JULSTAD_KEY, JSON.stringify(julstad));
+      return json(julstad);
     }
 
     if (url.pathname === "/subscribe" && request.method === "POST") {

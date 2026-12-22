@@ -584,6 +584,57 @@ async function fetchExtras() {
   }
 }
 
+// Julstäd delas mellan Sassas, Olles och Emils appar (och föräldrapanelen),
+// via Sassibrass egen worker som gemensam källa. fetchJulstad hämtar vad
+// någon annan hunnit bocka av, syncJulstadToggle skickar ens egna ändringar.
+async function fetchJulstad() {
+  if (DEMO_MODE || !isJulstadActive()) return;
+  try {
+    const res = await fetch(PUSH_WORKER_URL + "/julstad");
+    if (!res.ok) return;
+    const data = await res.json();
+    const serverDone = data.done || {};
+    const localDone = state.julstadDone || {};
+    // Union, inte en ren överskrivning, så en lokal avbockning som ännu
+    // inte hunnit till servern (t.ex. gjord innan synken fanns) inte tappas.
+    const missingOnServer = Object.keys(localDone).filter((id) => !serverDone[id]);
+
+    state.julstadDone = { ...serverDone, ...localDone };
+    state.julstadRewarded = { ...(data.rewarded || {}), ...(state.julstadRewarded || {}) };
+    state.julstadStars = Math.max(typeof data.stars === "number" ? data.stars : 0, state.julstadStars || 0);
+    saveState();
+    if (state.petType) {
+      renderTaskSections();
+      updateStatsUI();
+    }
+
+    missingOnServer.forEach((taskId) => syncJulstadToggle(taskId, true));
+  } catch (e) {
+    // ingen uppkoppling, det lokalt sparade läget får duga tills vidare
+  }
+}
+
+async function syncJulstadToggle(taskId, done) {
+  if (DEMO_MODE) return;
+  try {
+    const res = await fetch(PUSH_WORKER_URL + "/julstad/toggle", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ taskId, done })
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    state.julstadDone = data.done || {};
+    state.julstadRewarded = data.rewarded || {};
+    state.julstadStars = typeof data.stars === "number" ? data.stars : state.julstadStars;
+    saveState();
+    renderTaskSections();
+    updateStatsUI();
+  } catch (e) {
+    // ingen uppkoppling, den egna avbockningen står kvar lokalt tills vidare
+  }
+}
+
 function extrasForSection(sectionId, date) {
   const key = extraDateKey(date);
   return extraTasks.filter((t) => (t.section || "hemma") === sectionId && t.date === key);
@@ -1528,6 +1579,7 @@ function completeTask(taskId, sectionId) {
 
   if (alreadyDone) {
     delete doneMap[taskId];
+    if (julstad) syncJulstadToggle(taskId, false);
     saveState();
     renderTaskSections();
     updateStatsUI();
@@ -1535,6 +1587,7 @@ function completeTask(taskId, sectionId) {
   }
 
   doneMap[taskId] = true;
+  if (julstad) syncJulstadToggle(taskId, true);
 
   if (!rewardedMap[taskId]) {
     rewardedMap[taskId] = true;
@@ -2066,11 +2119,20 @@ function init() {
   initAppEvents();
   registerServiceWorker();
   fetchExtras();
+  fetchJulstad();
 
-  // hämta om när appen kommer fram igen, så nya extrauppgifter dyker upp
+  // hämta om när appen kommer fram igen, så nya extrauppgifter dyker upp,
+  // och så Julstäd visar vad Olle/Emil hunnit bocka av medan appen låg still
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) fetchExtras();
+    if (!document.hidden) {
+      fetchExtras();
+      fetchJulstad();
+    }
   });
+
+  // pollar medan appen är öppen, så en avbockning i en annan app dyker upp
+  // utan att man behöver byta flik och tillbaka
+  setInterval(fetchJulstad, 20000);
 
   if (state.petType) {
     resolvePendingLevelUps(); // säkerhetskontroll: fångar upp om XP-baren blev "full" utan att levla

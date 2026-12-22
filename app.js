@@ -366,6 +366,19 @@ const TASK_SECTIONS = [
           { id: "jul-trappa-dammsuga", emoji: "🧹", text: "Dammsuga", reward: "food" },
           { id: "jul-trappa-moppa", emoji: "🪣", text: "Moppa", reward: "love" }
         ]
+      },
+      {
+        id: "koket",
+        title: "Köket",
+        emoji: "🍽️",
+        tasks: [
+          { id: "jul-kok-plocka", emoji: "🧺", text: "Plocka undan", reward: "love" },
+          { id: "jul-kok-skap", emoji: "🚪", text: "Torka alla skåp", reward: "food" },
+          { id: "jul-kok-kakel", emoji: "🧽", text: "Torka kakel och bänkar", reward: "love" },
+          { id: "jul-kok-dammsuga", emoji: "🧹", text: "Dammsug", reward: "food" },
+          { id: "jul-kok-moppa", emoji: "🪣", text: "Moppa", reward: "love" },
+          { id: "jul-kok-pynta", emoji: "🎄", text: "Pynta", reward: "food" }
+        ]
       }
     ],
     get tasks() {

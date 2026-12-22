@@ -120,7 +120,7 @@ function syncStateToWorker() {
   const tasks = [];
   TASK_SECTIONS.forEach((section) => {
     activeTasksForSection(section).forEach((t) => {
-      tasks.push({ id: t.id, text: t.text, done: !!state.completedToday[t.id] });
+      tasks.push({ id: t.id, text: t.text, done: isTaskDone(t.id) });
     });
   });
   fetch(PUSH_WORKER_URL + "/sync", {
@@ -138,7 +138,8 @@ function syncStateToWorker() {
       petName: state.petName,
       schedule: scheduleSummary(),
       dead: !!state.dead,
-      deadAfterDays: state.deadAfterDays || 0
+      deadAfterDays: state.deadAfterDays || 0,
+      julstadStars: state.julstadStars || 0
     })
   }).catch(() => {});
 }
@@ -379,10 +380,36 @@ const TASK_SECTIONS = [
           { id: "jul-kok-moppa", emoji: "🪣", text: "Moppa", reward: "love" },
           { id: "jul-kok-pynta", emoji: "🎄", text: "Pynta", reward: "food" }
         ]
+      },
+      {
+        id: "badrummet-uppe",
+        title: "Badrummet där uppe",
+        emoji: "🛁",
+        tasks: [
+          { id: "jul-baduppe-matta", emoji: "📤", text: "Ta ut mattan", reward: "love" },
+          { id: "jul-baduppe-plocka", emoji: "🧺", text: "Plocka undan", reward: "food" },
+          { id: "jul-baduppe-handfat", emoji: "🚰", text: "Handfat", reward: "love" },
+          { id: "jul-baduppe-spegel", emoji: "🪞", text: "Spegel", reward: "food" },
+          { id: "jul-baduppe-dammsuga", emoji: "🧹", text: "Dammsuga", reward: "love" },
+          { id: "jul-baduppe-moppa", emoji: "🪣", text: "Moppa", reward: "food" }
+        ]
+      },
+      {
+        // Tänds inte förrän sent på kvällen, se visibleFrom.
+        id: "sassas-rum",
+        title: "Sassas rum",
+        emoji: "🛏️",
+        visibleFrom: new Date(2026, 11, 22, 18, 0, 0),
+        tasks: [
+          { id: "jul-sassa-plocka", emoji: "🧺", text: "Plocka undan", reward: "love" },
+          { id: "jul-sassa-damma", emoji: "🕸️", text: "Damma", reward: "food" },
+          { id: "jul-sassa-dammsuga", emoji: "🧹", text: "Dammsuga", reward: "love" },
+          { id: "jul-sassa-moppa", emoji: "🪣", text: "Moppa", reward: "food" }
+        ]
       }
     ],
     get tasks() {
-      return this.rooms.flatMap((r) => r.tasks);
+      return this.rooms.filter((r) => !r.visibleFrom || new Date() >= r.visibleFrom).flatMap((r) => r.tasks);
     }
   }
 ];
@@ -487,6 +514,15 @@ function carryOverChores(today) {
   state.carried = carried;
 }
 
+// Julstäd-uppgifter (id börjar på "jul-") lever i egna fält som inte nollas
+// varje dygn, allt annat använder den vanliga dagsstatusen.
+function isJulstadTaskId(id) {
+  return id.startsWith("jul-");
+}
+function isTaskDone(taskId) {
+  return isJulstadTaskId(taskId) ? !!state.julstadDone[taskId] : !!state.completedToday[taskId];
+}
+
 function activeTasksForSection(section, date) {
   const d = date === undefined ? new Date() : date;
   if (section.id === "julstad" && !isJulstadActive(d)) return [];
@@ -554,7 +590,12 @@ function extrasForSection(sectionId, date) {
 }
 
 function totalTasksForDate(date) {
-  return TASK_SECTIONS.reduce((s, sec) => s + activeTasksForSection(sec, date).length, 0);
+  // Julstäd räknas inte in i dagens vanliga uppgiftstotal - den lever i
+  // egna fält över flera dagar, se isTaskDone.
+  return TASK_SECTIONS.filter((sec) => sec.id !== "julstad").reduce(
+    (s, sec) => s + activeTasksForSection(sec, date).length,
+    0
+  );
 }
 function totalTasksToday() {
   return totalTasksForDate(new Date());
@@ -703,6 +744,12 @@ function defaultState() {
     lastActiveDate: null,
     completedToday: {},
     rewardedToday: {},
+    // Julstäd lever över flera dagar (22-24 dec), så den rör sig i egna fält
+    // som dagsåterställningen aldrig nollar. julstadStars räknas om till
+    // skumtomtar, 5 stjärnor = 1 tomte.
+    julstadDone: {},
+    julstadRewarded: {},
+    julstadStars: 0,
     totalCompleted: 0,
     sectionsCollapsed: {},
     levelResetV1Applied: false,
@@ -1286,7 +1333,7 @@ function renderTaskSections() {
     const todaysTasks = activeTasksForSection(section);
     if (todaysTasks.length === 0) return;
 
-    const doneInSection = todaysTasks.filter((t) => state.completedToday[t.id]).length;
+    const doneInSection = todaysTasks.filter((t) => isTaskDone(t.id)).length;
     const collapsed = !!state.sectionsCollapsed[section.id];
 
     const sectionEl = document.createElement("div");
@@ -1325,11 +1372,16 @@ function renderFlatTaskListHTML(section, todaysTasks) {
 // Rum med uppgifter i en bestämd ordning: nästa uppgift "tänds" först när
 // den förra är avbockad, plus en nedräknare per rum.
 function renderRoomsHTML(section) {
+  const visibleRooms = section.rooms.filter((r) => !r.visibleFrom || new Date() >= r.visibleFrom);
+  const stars = state.julstadStars || 0;
+  const tomtar = Math.floor(stars / 5);
+  const starsTillNext = stars % 5;
   return `
+    <div class="julstad-stars">⭐ ${stars} stjärnor samlade, ${tomtar} skumtomtar intjänade (${starsTillNext}/5 till nästa)</div>
     <div class="julstad-rooms">
-      ${section.rooms
+      ${visibleRooms
         .map((room) => {
-          const doneInRoom = room.tasks.filter((t) => state.completedToday[t.id]).length;
+          const doneInRoom = room.tasks.filter((t) => isTaskDone(t.id)).length;
           const kvar = room.tasks.length - doneInRoom;
           return `
           <div class="julstad-room">
@@ -1341,8 +1393,8 @@ function renderRoomsHTML(section) {
             <ul class="task-list">
               ${room.tasks
                 .map((t, i) => {
-                  const done = !!state.completedToday[t.id];
-                  const locked = !done && room.tasks.slice(0, i).some((prev) => !state.completedToday[prev.id]);
+                  const done = isTaskDone(t.id);
+                  const locked = !done && room.tasks.slice(0, i).some((prev) => !isTaskDone(prev.id));
                   return `
                   <li class="task-item${done ? " done" : ""}${locked ? " locked" : ""}" data-task="${t.id}" data-section="${section.id}">
                     <span class="task-checkbox">${done ? "✓" : locked ? "🔒" : ""}</span>
@@ -1469,20 +1521,23 @@ function resolvePendingLevelUps() {
 }
 
 function completeTask(taskId, sectionId) {
-  const alreadyDone = !!state.completedToday[taskId];
+  const julstad = isJulstadTaskId(taskId);
+  const doneMap = julstad ? state.julstadDone : state.completedToday;
+  const rewardedMap = julstad ? state.julstadRewarded : state.rewardedToday;
+  const alreadyDone = !!doneMap[taskId];
 
   if (alreadyDone) {
-    delete state.completedToday[taskId];
+    delete doneMap[taskId];
     saveState();
     renderTaskSections();
     updateStatsUI();
     return;
   }
 
-  state.completedToday[taskId] = true;
+  doneMap[taskId] = true;
 
-  if (!state.rewardedToday[taskId]) {
-    state.rewardedToday[taskId] = true;
+  if (!rewardedMap[taskId]) {
+    rewardedMap[taskId] = true;
     state.xp += XP_PER_TASK;
 
     const section = TASK_SECTIONS.find((s) => s.id === sectionId);
@@ -1495,8 +1550,11 @@ function completeTask(taskId, sectionId) {
       state.love = clamp(state.love + LOVE_PER_TASK, 0, MAX_LOVE);
     }
     state.totalCompleted += 1;
+    if (julstad) {
+      state.julstadStars = (state.julstadStars || 0) + 1;
+    }
 
-    showToast(pick(TASK_MESSAGES));
+    showToast(julstad ? "Stjärna intjänad! ⭐" : pick(TASK_MESSAGES));
     burstConfetti(14);
     flashMood(rewardType === "food" ? "yum" : rewardType === "none" ? "happy" : "love", 900);
     if (rewardType === "both") {
@@ -1505,13 +1563,15 @@ function completeTask(taskId, sectionId) {
 
     const leveledUp = resolvePendingLevelUps();
 
-    const sectionDone = activeTasksForSection(section).every((t) => state.completedToday[t.id]);
+    const sectionDone = activeTasksForSection(section).every((t) => isTaskDone(t.id));
     if (sectionDone) {
       setTimeout(() => showToast(pick(SECTION_COMPLETE_MESSAGES)), leveledUp ? 750 : 400);
       burstConfetti(20);
     }
 
-    const allDone = Object.keys(state.completedToday).length >= totalTasksToday();
+    // Julstäd räknas inte med i "allt klart idag"-firandet, det är en egen
+    // flerdagarsgrej vid sidan av den vanliga dagslistan.
+    const allDone = !julstad && Object.keys(state.completedToday).length >= totalTasksToday();
     if (allDone) {
       setTimeout(() => {
         showToast(pick(ALL_DONE_MESSAGES), true);

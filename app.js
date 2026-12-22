@@ -63,14 +63,6 @@ async function enablePushNotifications() {
   return true;
 }
 
-async function disablePushNotifications() {
-  const sub = await getPushSubscription();
-  if (sub) {
-    await sub.unsubscribe();
-  }
-  await fetch(PUSH_WORKER_URL + "/unsubscribe", { method: "POST" }).catch(() => {});
-}
-
 /* ---------------------------------------------------------
    Hela uppgiftslistan till föräldrapanelen. Räknas fyra veckor
    framåt, så både jämna och udda veckor och varannan dag syns.
@@ -1978,18 +1970,18 @@ function initAppEvents() {
     const btn = document.getElementById("notif-btn");
     const existing = await getPushSubscription();
     if (existing) {
-      await disablePushNotifications();
-      btn.classList.remove("active");
-      showToast("Påminnelser avstängda 🔕");
+      // Går inte att stänga av härifrån, bara att slå på om de av någon
+      // anledning skulle vara avstängda.
+      showToast("Påminnelserna är på och går inte att stänga av här 🔔");
+      return;
+    }
+    const ok = await enablePushNotifications();
+    if (ok) {
+      btn.classList.add("active");
+      showToast("Påminnelser på! Djuret hör av sig 🔔💕");
+      syncStateToWorker();
     } else {
-      const ok = await enablePushNotifications();
-      if (ok) {
-        btn.classList.add("active");
-        showToast("Påminnelser på! Djuret hör av sig 🔔💕");
-        syncStateToWorker();
-      } else {
-        showToast("Kunde inte slå på påminnelser 😢");
-      }
+      showToast("Kunde inte slå på påminnelser 😢");
     }
   });
 

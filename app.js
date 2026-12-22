@@ -323,7 +323,8 @@ const TASK_SECTIONS = [
         emoji: "🚿",
         tasks: [
           { id: "jul-bad-plocka", emoji: "🧺", text: "Plocka undan", reward: "love" },
-          { id: "jul-bad-silar", emoji: "🕳️", text: "Tömma silar", reward: "food" },
+          { id: "jul-bad-damma", emoji: "🕸️", text: "Damma", reward: "food" },
+          { id: "jul-bad-silar", emoji: "🕳️", text: "Tömma silar", reward: "love" },
           { id: "jul-bad-matta-ut", emoji: "📤", text: "Ta ut mattan", reward: "love" },
           { id: "jul-bad-golv", emoji: "🧹", text: "Töm golvet", reward: "food" },
           { id: "jul-bad-spegel", emoji: "🪞", text: "Putsa spegel och duschdörr", reward: "love" },

@@ -320,7 +320,19 @@ const TASK_SECTIONS = [
         id: "badrummet",
         title: "Badrummet",
         emoji: "🚿",
-        tasks: [{ id: "jul-badrum", emoji: "🚽", text: "Städa badrummet", reward: "food" }]
+        tasks: [
+          { id: "jul-bad-plocka", emoji: "🧺", text: "Plocka undan", reward: "love" },
+          { id: "jul-bad-silar", emoji: "🕳️", text: "Tömma silar", reward: "food" },
+          { id: "jul-bad-matta-ut", emoji: "📤", text: "Ta ut mattan", reward: "love" },
+          { id: "jul-bad-golv", emoji: "🧹", text: "Töm golvet", reward: "food" },
+          { id: "jul-bad-spegel", emoji: "🪞", text: "Putsa spegel och duschdörr", reward: "love" },
+          { id: "jul-bad-toalett", emoji: "🚽", text: "Toalett", reward: "food" },
+          { id: "jul-bad-handfat", emoji: "🚰", text: "Handfat", reward: "love" },
+          { id: "jul-bad-dammsuga", emoji: "🧹", text: "Dammsuga", reward: "food" },
+          { id: "jul-bad-moppa", emoji: "🪣", text: "Moppa", reward: "love" },
+          { id: "jul-bad-pynta", emoji: "🎄", text: "Pynta", reward: "food" },
+          { id: "jul-bad-tillbaka", emoji: "📥", text: "Tillbaka med saker och mattan", reward: "love" }
+        ]
       },
       {
         id: "ytterhallen",
@@ -343,6 +355,16 @@ const TASK_SECTIONS = [
           { id: "jul-inre-damma", emoji: "🕸️", text: "Damma", reward: "food" },
           { id: "jul-inre-dammsuga", emoji: "🧹", text: "Dammsuga", reward: "love" },
           { id: "jul-inre-moppa", emoji: "🪣", text: "Moppa", reward: "food" }
+        ]
+      },
+      {
+        id: "trappan",
+        title: "Trappan upp till andra våningen",
+        emoji: "🪜",
+        tasks: [
+          { id: "jul-trappa-damma", emoji: "🕸️", text: "Damma", reward: "love" },
+          { id: "jul-trappa-dammsuga", emoji: "🧹", text: "Dammsuga", reward: "food" },
+          { id: "jul-trappa-moppa", emoji: "🪣", text: "Moppa", reward: "love" }
         ]
       }
     ],

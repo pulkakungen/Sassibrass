@@ -1,5 +1,5 @@
-const CACHE_NAME = "sassibrass-v25";
-const CORE_FILES = ["./", "./index.html", "./style.css?v=12", "./app.js?v=22", "./manifest.json"];
+const CACHE_NAME = "sassibrass-v26";
+const CORE_FILES = ["./", "./index.html", "./style.css?v=12", "./app.js?v=23", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_FILES)));

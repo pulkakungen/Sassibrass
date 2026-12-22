@@ -33,34 +33,32 @@ async function registerServiceWorker() {
   }
 }
 
-async function getPushSubscription() {
-  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return null;
-  const reg = await navigator.serviceWorker.ready;
-  return reg.pushManager.getSubscription();
-}
+// Körs tyst vid varje appöppning istället för att vänta på en knapptryckning,
+// så det inte går att stänga av notiser av misstag. En prenumeration kan
+// tystna av sig själv (vanligt på Android efter ett tag), den återskapas då
+// bara automatiskt nästa gång appen öppnas.
+async function ensurePushNotifications() {
+  if (DEMO_MODE) return;
+  if (!("Notification" in window) || !("PushManager" in window)) return;
+  if (Notification.permission === "denied") return;
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") return;
 
-async function enablePushNotifications() {
-  if (DEMO_MODE) return false;
-  if (!("Notification" in window) || !("PushManager" in window)) {
-    alert("Din webbläsare stödjer tyvärr inte push-notiser.");
-    return false;
+    const reg = await navigator.serviceWorker.ready;
+    const subscription = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+    });
+
+    await fetch(PUSH_WORKER_URL + "/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(subscription)
+    }).catch(() => {});
+  } catch (e) {
+    // t.ex. inget stöd eller blockerat av webbläsaren, appen fungerar ändå
   }
-  const permission = await Notification.requestPermission();
-  if (permission !== "granted") return false;
-
-  const reg = await navigator.serviceWorker.ready;
-  const subscription = await reg.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
-  });
-
-  await fetch(PUSH_WORKER_URL + "/subscribe", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(subscription)
-  }).catch(() => {});
-
-  return true;
 }
 
 /* ---------------------------------------------------------
@@ -1926,9 +1924,6 @@ async function showAppScreen() {
   document.getElementById("screen-app").classList.add("active");
   renderAll();
   checkBabyMilestones();
-
-  const sub = await getPushSubscription();
-  if (sub) document.getElementById("notif-btn").classList.add("active");
 }
 
 /* ---------------------------------------------------------
@@ -1961,29 +1956,6 @@ function initAppEvents() {
   document.getElementById("meditate-close-btn").addEventListener("click", closeMeditateModal);
   document.getElementById("meditate-newtip-btn").addEventListener("click", newMeditateTip);
   document.getElementById("meditate-done-btn").addEventListener("click", finishMeditation);
-
-  document.getElementById("notif-btn").addEventListener("click", async () => {
-    if (DEMO_MODE) {
-      showToast("Notiser är avstängda i demoläget 🔕");
-      return;
-    }
-    const btn = document.getElementById("notif-btn");
-    const existing = await getPushSubscription();
-    if (existing) {
-      // Går inte att stänga av härifrån, bara att slå på om de av någon
-      // anledning skulle vara avstängda.
-      showToast("Påminnelserna är på och går inte att stänga av här 🔔");
-      return;
-    }
-    const ok = await enablePushNotifications();
-    if (ok) {
-      btn.classList.add("active");
-      showToast("Påminnelser på! Djuret hör av sig 🔔💕");
-      syncStateToWorker();
-    } else {
-      showToast("Kunde inte slå på påminnelser 😢");
-    }
-  });
 
   document.getElementById("reset-btn").addEventListener("click", () => {
     if (confirm("Vill du verkligen börja om helt? Allt sparat försvinner. 🥺")) {
@@ -2112,6 +2084,7 @@ function init() {
   applyStatDecay();
   initAppEvents();
   registerServiceWorker();
+  ensurePushNotifications();
   fetchExtras();
   fetchJulstad();
 

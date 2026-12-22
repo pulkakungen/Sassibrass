@@ -277,6 +277,78 @@ const TASK_SECTIONS = [
       { id: "las-bok", emoji: "📚", text: "Läs bok", reward: "food" },
       { id: "lagga-sig", emoji: "😴", text: "Lägg dig i tid", reward: "food" }
     ]
+  },
+  {
+    // Tillfälligt, se isJulstadActive - försvinner av sig själv efter julafton.
+    // Indelat per rum: rooms styr ordning/lås/nedräknare, tasks är bara den
+    // platta listan (alla rum sammanslagna) som resten av appen redan förstår
+    // sig på (räkning, XP, synk till föräldrapanelen).
+    id: "julstad",
+    emoji: "🎄",
+    title: "Julstäd",
+    rooms: [
+      {
+        id: "vardagsrummet",
+        title: "Vardagsrummet",
+        emoji: "🛋️",
+        tasks: [
+          { id: "jul-plocka", emoji: "🧺", text: "Plocka undan", reward: "love" },
+          { id: "jul-damma", emoji: "🕸️", text: "Damma, från taket och neråt", reward: "food" },
+          { id: "jul-torka-ytor", emoji: "🧽", text: "Dammtorka och torka ytor", reward: "love" },
+          { id: "jul-dammsuga", emoji: "🧹", text: "Dammsuga", reward: "food" },
+          { id: "jul-moppa", emoji: "🪣", text: "Moppa golvet", reward: "love" },
+          { id: "jul-piffa", emoji: "🛋️", text: "Piffa (vik filtar, fluffa kuddar)", reward: "food" },
+          { id: "jul-pynta", emoji: "🎄", text: "Pynta", reward: "love" }
+        ]
+      },
+      {
+        id: "rosa-rummet",
+        title: "Rosa rummet",
+        emoji: "🌸",
+        tasks: [
+          { id: "jul-rosa-plocka", emoji: "🧺", text: "Plocka undan", reward: "love" },
+          { id: "jul-rosa-damma", emoji: "🕸️", text: "Damma, från taket och neråt", reward: "food" },
+          { id: "jul-rosa-bokhyllor", emoji: "📚", text: "Damma och ställ i ordning bokhyllorna", reward: "love" },
+          { id: "jul-rosa-torka-ytor", emoji: "🧽", text: "Dammtorka och torka ytor", reward: "food" },
+          { id: "jul-rosa-dammsuga", emoji: "🧹", text: "Dammsuga", reward: "love" },
+          { id: "jul-rosa-moppa", emoji: "🪣", text: "Moppa golvet", reward: "food" },
+          { id: "jul-rosa-piffa", emoji: "🛋️", text: "Piffa (vik filtar, fluffa kuddar)", reward: "love" },
+          { id: "jul-rosa-pynta", emoji: "🎄", text: "Pynta", reward: "food" }
+        ]
+      },
+      {
+        id: "badrummet",
+        title: "Badrummet",
+        emoji: "🚿",
+        tasks: [{ id: "jul-badrum", emoji: "🚽", text: "Städa badrummet", reward: "food" }]
+      },
+      {
+        id: "ytterhallen",
+        title: "Ytterhallen",
+        emoji: "🥾",
+        tasks: [
+          { id: "jul-ytter-ut", emoji: "👟", text: "Allt ut (utomhus)", reward: "love" },
+          { id: "jul-ytter-damma", emoji: "🕸️", text: "Damma", reward: "food" },
+          { id: "jul-ytter-dammsuga", emoji: "🧹", text: "Dammsuga", reward: "love" },
+          { id: "jul-ytter-moppa", emoji: "🪣", text: "Moppa", reward: "food" },
+          { id: "jul-ytter-skor", emoji: "👞", text: "Skor och jackor i ordning", reward: "love" }
+        ]
+      },
+      {
+        id: "inre-hallen",
+        title: "Inre hallen",
+        emoji: "🚪",
+        tasks: [
+          { id: "jul-inre-plocka", emoji: "🧺", text: "Plocka undan", reward: "love" },
+          { id: "jul-inre-damma", emoji: "🕸️", text: "Damma", reward: "food" },
+          { id: "jul-inre-dammsuga", emoji: "🧹", text: "Dammsuga", reward: "love" },
+          { id: "jul-inre-moppa", emoji: "🪣", text: "Moppa", reward: "food" }
+        ]
+      }
+    ],
+    get tasks() {
+      return this.rooms.flatMap((r) => r.tasks);
+    }
   }
 ];
 
@@ -382,7 +454,16 @@ function carryOverChores(today) {
 
 function activeTasksForSection(section, date) {
   const d = date === undefined ? new Date() : date;
+  if (section.id === "julstad" && !isJulstadActive(d)) return [];
   return section.tasks.filter((t) => isTaskActiveOnDate(t, d) || carriedOn(t, d)).concat(extrasForSection(section.id, d));
+}
+
+// Tillfälligt segment, inte en återkommande säsong: aktivt 22 december 2026
+// till och med julafton kl 17, sen försvinner det av sig själv.
+const JULSTAD_FRAN = new Date(2026, 11, 22, 0, 0, 0);
+const JULSTAD_TILL = new Date(2026, 11, 24, 17, 0, 0);
+function isJulstadActive(date = new Date()) {
+  return date >= JULSTAD_FRAN && date <= JULSTAD_TILL;
 }
 /* Extrauppgifter som läggs till från föräldrapanelen. Hämtas från workern och
    sparas lokalt, så de finns kvar även utan uppkoppling. */
@@ -1182,22 +1263,65 @@ function renderTaskSections() {
         <span class="task-section-progress">${doneInSection}/${todaysTasks.length}</span>
         <span class="task-section-chevron">▾</span>
       </div>
-      <ul class="task-list">
-        ${todaysTasks
-          .map((t) => {
-            const done = !!state.completedToday[t.id];
-            return `
-            <li class="task-item${done ? " done" : ""}" data-task="${t.id}" data-section="${section.id}">
-              <span class="task-checkbox">${done ? "✓" : ""}</span>
-              <span class="task-emoji">${t.emoji}</span>
-              <span class="task-label">${t.text}${carriedSince(t) ? ` <small class="task-carried">sedan ${carriedSince(t)}</small>` : ""}</span>
-            </li>`;
-          })
-          .join("")}
-      </ul>
+      ${section.rooms ? renderRoomsHTML(section) : renderFlatTaskListHTML(section, todaysTasks)}
     `;
     container.appendChild(sectionEl);
   });
+}
+
+function renderFlatTaskListHTML(section, todaysTasks) {
+  return `
+    <ul class="task-list">
+      ${todaysTasks
+        .map((t) => {
+          const done = !!state.completedToday[t.id];
+          return `
+          <li class="task-item${done ? " done" : ""}" data-task="${t.id}" data-section="${section.id}">
+            <span class="task-checkbox">${done ? "✓" : ""}</span>
+            <span class="task-emoji">${t.emoji}</span>
+            <span class="task-label">${t.text}${carriedSince(t) ? ` <small class="task-carried">sedan ${carriedSince(t)}</small>` : ""}</span>
+          </li>`;
+        })
+        .join("")}
+    </ul>
+  `;
+}
+
+// Rum med uppgifter i en bestämd ordning: nästa uppgift "tänds" först när
+// den förra är avbockad, plus en nedräknare per rum.
+function renderRoomsHTML(section) {
+  return `
+    <div class="julstad-rooms">
+      ${section.rooms
+        .map((room) => {
+          const doneInRoom = room.tasks.filter((t) => state.completedToday[t.id]).length;
+          const kvar = room.tasks.length - doneInRoom;
+          return `
+          <div class="julstad-room">
+            <div class="julstad-room-header">
+              <span class="julstad-room-emoji">${room.emoji}</span>
+              <span class="julstad-room-title">${room.title}</span>
+              <span class="julstad-room-countdown">${kvar === 0 ? "Klart! 🎉" : kvar + " kvar"}</span>
+            </div>
+            <ul class="task-list">
+              ${room.tasks
+                .map((t, i) => {
+                  const done = !!state.completedToday[t.id];
+                  const locked = !done && room.tasks.slice(0, i).some((prev) => !state.completedToday[prev.id]);
+                  return `
+                  <li class="task-item${done ? " done" : ""}${locked ? " locked" : ""}" data-task="${t.id}" data-section="${section.id}">
+                    <span class="task-checkbox">${done ? "✓" : locked ? "🔒" : ""}</span>
+                    <span class="task-emoji">${t.emoji}</span>
+                    <span class="task-label">${t.text}</span>
+                  </li>`;
+                })
+                .join("")}
+            </ul>
+          </div>`;
+        })
+        .join("")}
+    </div>
+  `;
 }
 
 function isEveningWindDown() {
@@ -1680,6 +1804,7 @@ function initAppEvents() {
     }
     const item = e.target.closest(".task-item");
     if (item) {
+      if (item.classList.contains("locked")) return;
       if (item.dataset.task === "meditera" && !state.completedToday["meditera"]) {
         openMeditateModal();
         return;

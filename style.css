@@ -838,6 +838,45 @@ button {
   text-decoration-color: var(--mint-dark);
 }
 
+.task-item.locked {
+  opacity: 0.45;
+  cursor: default;
+}
+.task-item.locked .task-checkbox {
+  border-color: var(--ink-soft);
+  font-size: 0.8rem;
+}
+.task-item.locked:active { transform: none; }
+
+/* ---------- julstäd: rum med ordning och nedräknare ---------- */
+.task-section.collapsed .julstad-rooms { display: none; }
+.julstad-rooms {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 12px 12px;
+}
+.julstad-room-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  margin-bottom: 8px;
+}
+.julstad-room-emoji { font-size: 1.1rem; }
+.julstad-room-title { flex: 1; }
+.julstad-room-countdown {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--pink-dark);
+  background: var(--pink);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+.julstad-room .task-list { padding: 0; }
+
 /* ---------- daily progress ---------- */
 .daily-progress {
   max-width: 640px;
